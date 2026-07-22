@@ -55,6 +55,7 @@ void print_summary(struct wfc *wfc, const char *input_image, const char *output_
   printf("xflip tiles:          %d\n", wfc->xflip_tiles);
   printf("yflip tiles:          %d\n", wfc->yflip_tiles);
   printf("rotate tiles:         %d\n", wfc->rotate_tiles);
+  printf("periodic output:      %d\n", wfc->periodic);
   printf("tile count:           %d\n", wfc->tile_cnt);
   printf("\n");
   printf("output image:         %s\n", output_image);
@@ -87,6 +88,7 @@ Following options are available:\n\n\
   -x 0|1, --xflip=0|1                 Add horizontal flips of all tiles\n\
   -y 0|1, --yflip=0|1                 Add vertical flips of all tiles\n\
   -r 0|1, --rotate=0|1                Add n*90deg rotations of all tiles\n\
+  -p 0|1, --periodic=0|1              Toroidal output (seamlessly tileable)\n\
   -s num, --seed=num                   Random seed (default: time-based)\n\
 \n\
 ");
@@ -150,7 +152,7 @@ int arg_num(int argc, const char **argv, int *i, const char *short_name, const c
 }
 
 // Can terminate the program if the arguments are incorrect
-void read_args(int argc, const char **argv, enum wfc__method *method, const char **input, const char **output, int *width, int *height, int *tile_width, int *tile_height, int *expand_image, int *xflip_tiles, int *yflip_tiles, int *rotate_tiles, int *seed)
+void read_args(int argc, const char **argv, enum wfc__method *method, const char **input, const char **output, int *width, int *height, int *tile_width, int *tile_height, int *expand_image, int *xflip_tiles, int *yflip_tiles, int *rotate_tiles, int *periodic, int *seed)
 {
   if (argc<2) {
     usage(argv[0], EXIT_FAILURE);
@@ -169,6 +171,7 @@ void read_args(int argc, const char **argv, enum wfc__method *method, const char
     if (arg_num(argc, argv, &i, "x", "xflip", xflip_tiles) == 0) continue;
     if (arg_num(argc, argv, &i, "y", "yflip", yflip_tiles) == 0) continue;
     if (arg_num(argc, argv, &i, "r", "rotate", rotate_tiles) == 0) continue;
+    if (arg_num(argc, argv, &i, "p", "periodic", periodic) == 0) continue;
     if (arg_num(argc, argv, &i, "s", "seed", seed) == 0) continue;
 
     if (i != argc-2)
@@ -197,6 +200,7 @@ int main(int argc, const char **argv)
   int xflip_tiles = 1;
   int yflip_tiles = 1;
   int rotate_tiles = 1;
+  int periodic = 0;
   int seed_arg = -1;
 
   read_args(argc,
@@ -212,6 +216,7 @@ int main(int argc, const char **argv)
             &xflip_tiles,
             &yflip_tiles,
             &rotate_tiles,
+            &periodic,
             &seed_arg);
 
   unsigned int seed = (seed_arg >= 0) ? (unsigned int)seed_arg : (unsigned int)time(NULL);
@@ -239,6 +244,8 @@ int main(int argc, const char **argv)
     p("Error: cannot create wfc\n");
     goto CLEANUP;
   }
+
+  wfc->periodic = periodic;
 
   clock_gettime(CLOCK_MONOTONIC, &t1);
 

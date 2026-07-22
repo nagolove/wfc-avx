@@ -377,6 +377,7 @@ struct wfc {
   int output_height;           // Output height in pixels
   struct wfc__cell *cells;     // One per output pixel
   int cell_cnt;                // width * height
+  int periodic;                // 1 - тороидальный выход (края заворачиваются)
 
   /* in-use */
 
@@ -1048,24 +1049,33 @@ static void wfc__add_prop(struct wfc *wfc, int src_cell_idx, int dst_cell_idx, e
 }
 
 // add prop to update cell above the cell_idx
+// В periodic-режиме верхний край заворачивается на нижнюю строку.
 static void wfc__add_prop_up(struct wfc *wfc, int src_cell_idx)
 {
-  if (src_cell_idx - wfc->output_width >= 0) {
-    wfc__add_prop(wfc, src_cell_idx, src_cell_idx - wfc->output_width, WFC_UP);
+  int dst = src_cell_idx - wfc->output_width;
+  if (dst < 0) {
+    if (!wfc->periodic) return;
+    dst += wfc->cell_cnt;  // на ту же колонку нижней строки
   }
+  wfc__add_prop(wfc, src_cell_idx, dst, WFC_UP);
 }
 
 static void wfc__add_prop_down(struct wfc *wfc, int src_cell_idx)
 {
-  if (src_cell_idx + wfc->output_width < wfc->cell_cnt) {
-    wfc__add_prop(wfc, src_cell_idx, src_cell_idx + wfc->output_width, WFC_DOWN);
+  int dst = src_cell_idx + wfc->output_width;
+  if (dst >= wfc->cell_cnt) {
+    if (!wfc->periodic) return;
+    dst -= wfc->cell_cnt;  // на ту же колонку верхней строки
   }
+  wfc__add_prop(wfc, src_cell_idx, dst, WFC_DOWN);
 }
 
 static void wfc__add_prop_left(struct wfc *wfc, int src_cell_idx)
 {
   if (src_cell_idx % wfc->output_width != 0) {
     wfc__add_prop(wfc, src_cell_idx, src_cell_idx - 1, WFC_LEFT);
+  } else if (wfc->periodic) {
+    wfc__add_prop(wfc, src_cell_idx, src_cell_idx + wfc->output_width - 1, WFC_LEFT);
   }
 }
 
@@ -1073,6 +1083,8 @@ static void wfc__add_prop_right(struct wfc *wfc, int src_cell_idx)
 {
   if (src_cell_idx % wfc->output_width != wfc->output_width - 1) {
     wfc__add_prop(wfc, src_cell_idx, src_cell_idx + 1, WFC_RIGHT);
+  } else if (wfc->periodic) {
+    wfc__add_prop(wfc, src_cell_idx, src_cell_idx - (wfc->output_width - 1), WFC_RIGHT);
   }
 }
 
@@ -1425,6 +1437,7 @@ struct wfc *wfc_overlapping(int output_width,
   wfc->output_width = output_width;
   wfc->output_height = output_height;
   wfc->cell_cnt = output_width * output_height;
+  wfc->periodic = 0;
   wfc->tile_width = tile_width;
   wfc->tile_height = tile_height;
   wfc->tile_cnt = 0;
